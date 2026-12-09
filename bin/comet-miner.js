@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 
+import { readFileSync } from 'node:fs';
+
 import {
   mineComet,
   parsePatpWord,
   renderResult,
 } from '../src/cometMiner.js';
+import { english, parseWordlist, printPredicates } from '../src/vanity.js';
 
 function printHelp() {
   console.log('Usage: comet-miner [-b | -c] [options] [star ...]');
@@ -17,7 +20,23 @@ function printHelp() {
   console.log('  -r, --rift <n>        Rift value (default: 0)');
   console.log('  -p, --prefix <star>   Require the final 16-bit chunk to match a star');
   console.log('  -a, --any-star        Ignore positional star filters');
+  console.log('  -n, --nym-words <n>   Mine a nym of at most n words (1-12; suite C)');
+  console.log('  -V, --vanity <spec>   Only accept nyms satisfying a vanity predicate');
+  console.log('                        (repeatable; all must match; suite C)');
+  console.log('  -w, --wordlist <file> Print and match nyms with the 2048 words in file,');
+  console.log('                        one per line, instead of the English list (suite C)');
   console.log('  -h, --help            Show this help');
+  console.log('');
+  console.log('Vanity predicates:');
+  for (const usage of printPredicates()) console.log(`  ${usage}`);
+  console.log('');
+  console.log('  Positions count printed words. A comet\'s parent star fills its low 16');
+  console.log('  bits, so under any one star only 16 last words (and 4 second-to-last');
+  console.log('  words) are possible.');
+  console.log('');
+  console.log('Examples:');
+  console.log('  comet-miner -c -a -V word:-1=abyss');
+  console.log('  comet-miner -c -a -n 11 -V rhyme:1,2 -V aq:137:1');
 }
 
 function parseArgs(argv) {
@@ -29,6 +48,9 @@ function parseArgs(argv) {
     prefix: null,
     anyStar: false,
     stars: [],
+    maxWords: null,
+    vanity: [],
+    wordlist: english,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -70,6 +92,25 @@ function parseArgs(argv) {
       case '--any-star':
         out.anyStar = true;
         break;
+      case '-n':
+      case '--nym-words':
+        i += 1;
+        out.maxWords = Number(argv[i]);
+        break;
+      case '-V':
+      case '--vanity':
+        i += 1;
+        out.vanity.push(argv[i]);
+        break;
+      case '-w':
+      case '--wordlist':
+        i += 1;
+        try {
+          out.wordlist = parseWordlist(readFileSync(argv[i], 'utf8'));
+        } catch (error) {
+          throw new Error(`--wordlist ${argv[i]}: ${error.message}`);
+        }
+        break;
       default:
         if (arg.startsWith('-')) {
           throw new Error(`unknown option: ${arg}`);
@@ -101,12 +142,16 @@ try {
     rift: args.rift,
     prefix: args.prefix,
     stars: args.anyStar || args.stars.length === 0 ? null : new Set(args.stars),
+    maxWords: args.maxWords,
+    vanity: args.vanity,
+    wordlist: args.wordlist,
   });
   const rendered = renderResult(result);
 
   console.log(`tries: ${rendered.tries}`);
   console.log(`feed: ${rendered.feed}`);
   console.log(`comet: ${rendered.comet}`);
+  if (rendered.nym) console.log(`nym: ${rendered.nym}`);
 } catch (error) {
   console.error(error.message);
   process.exit(1);
