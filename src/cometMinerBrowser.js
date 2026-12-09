@@ -4,6 +4,8 @@ import { sha256 as nobleSha256, sha512 as nobleSha512 } from '@noble/hashes/sha2
 import { nuck, scot } from '@urbit/aura';
 import ob from 'urbit-ob';
 
+import { cometNym, english, nymFilter } from './vanity.js';
+
 const SUITE_B_SALT = Uint8Array.from([0x62, 0x66, 0x69, 0x67]);
 const SUITE_C_SALT = Uint8Array.from([0x63, 0x66, 0x69, 0x67]);
 const CURVE_ORDER = ed25519.Point.Fn.ORDER;
@@ -335,6 +337,9 @@ export function mineComet(options = {}) {
     rift = 0,
     stars: starsInput = null,
     prefix = null,
+    maxWords = null,
+    vanity = [],
+    wordlist = english,
     startSeed = randomSeed64(),
     onProgress = null,
     progressEvery = 10000n,
@@ -346,6 +351,11 @@ export function mineComet(options = {}) {
 
   const tweak = normalizeTweak(tweakInput);
   const stars = normalizeStars(starsInput);
+  // nym filters run on the cheap preview, after the star filters
+  const nymCheck = nymFilter({ maxWords, vanity, wordlist });
+  if (nymCheck && suite !== 'c') {
+    throw new Error('nym filters require suite C');
+  }
   const seed = Uint8Array.from(startSeed);
   ensureSeed64(seed);
 
@@ -365,12 +375,12 @@ export function mineComet(options = {}) {
       onProgress({ tries: tries.toString() });
     }
 
-    if (matchesFilters(preview, stars, prefix)) {
+    if (matchesFilters(preview, stars, prefix) && (!nymCheck || nymCheck(preview.cometAtom))) {
       const result =
         suite === 'b'
           ? deriveSuiteB(seed, { life, rift })
           : deriveSuiteC(seed, { tweak, life, rift });
-      return { ...result, tries };
+      return suite === 'c' ? { ...result, nym: cometNym(result.cometAtom, { wordlist }), tries } : { ...result, tries };
     }
   }
 }
@@ -380,5 +390,6 @@ export function renderResult(result) {
     tries: result.tries.toString(),
     feed: formatUw(result.feedAtom),
     comet: result.comet,
+    ...(result.nym ? { nym: result.nym } : {}),
   };
 }

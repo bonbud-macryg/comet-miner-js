@@ -4,6 +4,21 @@
   "description": "JavaScript reimplementation of Urbit comet mining",
   "type": "module",
   "main": "./src/cometMiner.js",
+  "exports": {
+    ".": {
+      "browser": "./src/cometMinerBrowser.js",
+      "default": "./src/cometMiner.js"
+    },
+    "./browser": "./src/cometMinerBrowser.js",
+    "./keys": {
+      "types": "./src/keys.d.ts",
+      "default": "./src/keys.js"
+    },
+    "./vanity": {
+      "types": "./src/vanity.d.ts",
+      "default": "./src/vanity.js"
+    }
+  },
   "bin": {
     "comet-miner": "./bin/comet-miner.js"
   },
@@ -17,6 +32,7 @@
   "license": "ISC",
   "dependencies": {
     "@noble/curves": "^2.0.1",
+    "@noble/hashes": "^2.0.1",
     "@urbit/aura": "^3.0.0",
     "@urbit/nockjs": "^1.6.0",
     "urbit-ob": "^5.0.1"
