@@ -26,6 +26,23 @@ app.innerHTML = `
           <textarea name="stars" rows="3" placeholder="Optional list of stars, separated by spaces, commas, or newlines"></textarea>
         </label>
 
+        <div id="nym-fields">
+          <label>
+            <span>Max nym words</span>
+            <input name="maxWords" type="number" min="1" max="12" placeholder="Any (1-12)" />
+          </label>
+
+          <label>
+            <span>Vanity rules</span>
+            <textarea name="vanity" rows="3" placeholder="One per line: word:-1=abyss, rhyme:1,2, aq:137:1"></textarea>
+          </label>
+
+          <label>
+            <span>Wordlist</span>
+            <input name="wordlist" type="file" accept=".txt,text/plain" />
+          </label>
+        </div>
+
         <label class="check">
           <input type="checkbox" name="anyStar" id="any-star" />
           <span>Mine under any star</span>
@@ -71,6 +88,11 @@ app.innerHTML = `
             </svg>
           </button>
         </div>
+      </label>
+
+      <label class="result-field">
+        <span>Nym</span>
+        <input id="nym" readonly />
       </label>
 
       <p id="error" class="error" hidden></p>
@@ -402,19 +424,25 @@ function updateFormState() {
   const anyStar = anyStarEl.checked;
 
   tweakFieldEl.hidden = suite !== 'c';
+  document.querySelector('#nym-fields').hidden = suite !== 'c';
   starsFieldEl.classList.toggle('field-disabled', anyStar);
   starsInputEl.disabled = anyStar;
 }
 
-form.addEventListener('submit', (event) => {
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
   stopWorker();
   clearError();
   triesEl.textContent = formatTries(0);
   feedEl.value = '';
   cometEl.value = '';
+  document.querySelector('#nym').value = '';
 
   const formData = new FormData(form);
+  const maxWords = formData.get('maxWords') ? Number(formData.get('maxWords')) : null;
+  const vanity = String(formData.get('vanity') || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const file = formData.get('wordlist');
+  const wordlist = file && file.size > 0 ? await file.text() : null;
   const suite = formData.get('suite');
   const tweak = formData.get('tweak') || '0';
   const anyStar = formData.get('anyStar') === 'on';
@@ -435,6 +463,7 @@ form.addEventListener('submit', (event) => {
       triesEl.textContent = formatTries(data.result.tries);
       feedEl.value = data.result.feed;
       cometEl.value = data.result.comet;
+      document.querySelector('#nym').value = data.result.nym ?? '';
       setStatus('done', 'Complete');
       stopWorker();
       return;
@@ -448,7 +477,7 @@ form.addEventListener('submit', (event) => {
 
   worker.postMessage({
     type: 'start',
-    payload: { suite, tweak, stars, anyStar },
+    payload: { suite, tweak, stars, anyStar, maxWords, vanity, wordlist },
   });
 });
 

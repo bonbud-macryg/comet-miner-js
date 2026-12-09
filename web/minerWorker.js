@@ -1,4 +1,5 @@
 import { mineComet, parsePatpWord, renderResult } from '../src/cometMinerBrowser.js';
+import { english, parseWordlist } from '../src/vanity.js';
 
 self.onmessage = (event) => {
   const { type, payload } = event.data;
@@ -19,6 +20,9 @@ self.onmessage = (event) => {
       tweak: payload.tweak,
       prefix: payload.prefix ? parsePatpWord(payload.prefix) : null,
       stars,
+      maxWords: payload.suite === 'c' ? payload.maxWords : null,
+      vanity: payload.suite === 'c' ? payload.vanity : [],
+      wordlist: payload.wordlist ? parseWordlist(payload.wordlist) : english,
       onProgress: ({ tries }) => {
         self.postMessage({ type: 'progress', tries });
       },
